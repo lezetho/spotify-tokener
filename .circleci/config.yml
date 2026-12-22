@@ -1,0 +1,44 @@
+version: 2.1
+
+functions:
+  setup-go: github.com/circleci-functions/setup-go@v0.9.0
+  setup-docker: github.com/circleci-functions/setup-docker@v0.7.0
+
+jobs:
+  image:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - checkout
+      - setup-go:
+          with:
+            version-file: go.mod
+      - run:
+          name: Build
+          command: go build ./...
+      - setup_remote_docker
+      - setup-docker
+      - run:
+          name: Build image and push to GHCR
+          command: |
+            owner=${CIRCLE_PROJECT_USERNAME,,}
+            repo=${CIRCLE_PROJECT_REPONAME,,}
+            ref=${CIRCLE_TAG:-$CIRCLE_BRANCH}
+            image="ghcr.io/$owner/$repo"
+            args=(--platform linux/amd64,linux/arm64/v8 -t "$image:${ref//\//-}" -t "$image:${CIRCLE_SHA1:0:7}")
+            if [ -n "${GHCR_TOKEN:-}" ]; then
+              echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-$owner}" --password-stdin
+              args+=(--push)
+            else
+              echo "GHCR_TOKEN is not set, building without pushing"
+            fi
+            docker buildx create --use
+            docker buildx build "${args[@]}" .
+
+workflows:
+  main:
+    jobs:
+      - image:
+          filters:
+            tags:
+              only: /.*/
