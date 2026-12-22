@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 \
     GOOS=$TARGETOS \
     GOARCH=$TARGETARCH \
-    go build -o spotify-tokener github.com/lezetho/spotify-tokener
+    go build -o spotify-tokener .
 
 FROM chromedp/headless-shell
 
